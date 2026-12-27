@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>美樂蒂幫酷洛米貼OK繃</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#f5bfd1;color:#55334c;font:700 15px system-ui;user-select:none}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer{position:fixed;left:0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none}header{top:max(10px,env(safe-area-inset-top));padding:0 4vw}footer{bottom:max(12px,env(safe-area-inset-bottom))}button,span{font:inherit;color:inherit;border:none;background:#fff9f4ef;padding:9px 14px;border-radius:32px;box-shadow:0 3px 9px #8d456428,inset 0 -2px #edd6de}button{pointer-events:auto;cursor:pointer}#num{margin-right:auto}#line{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;color:#923c63}#hint{font-size:clamp(12px,3.5vw,16px)}@media(max-height:470px){header{top:4px}footer{bottom:4px}span,button{padding:5px 10px;font-size:12px}#line{top:4px!important;max-width:42vw;white-space:normal;text-align:center}}
+body{margin:0;overscroll-behavior:none}#line{max-width:94vw}#full{min-width:42px}button{touch-action:manipulation}@media(max-height:470px){header{padding:0 max(8px,env(safe-area-inset-left));gap:4px}#line{left:44%;max-width:34vw;font-size:12px}button,span{padding:7px 8px}}@media(max-width:360px){header{gap:4px}button,span{padding:8px;font-size:13px}}select{pointer-events:auto;min-width:0;width:clamp(67px,25vw,150px);padding:7px 3px;border:0;border-radius:20px;background:#fff9f4;color:inherit;font:inherit}header{font-size:13px;padding:0 2vw;gap:5px}header button,header span{padding:9px}#line,#hint{white-space:normal;text-align:center;width:max-content;max-width:94vw}#name{position:fixed;left:50%;transform:translateX(-50%);top:13%;width:94%;text-align:center;pointer-events:none;font-size:clamp(16px,4.7vw,24px)}@media(max-height:680px),(min-aspect-ratio:4/5){#name{display:none}}@media(max-height:470px){#line{left:25%;max-width:34vw;font-size:11px}select{width:100px}#hint{font-size:12px}}@media(max-width:570px) and (max-height:470px){#line{top:44px!important;left:50%;max-width:96%;padding:3px}}
+header{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;padding:0 2.5vw}header>div{display:flex;align-items:center;gap:5px}header>div:last-child{justify-content:flex-end}header button,#num,#lang{height:38px;box-sizing:border-box;background:#fff9f5;color:#653a53;box-shadow:0 3px 8px #89465e24,inset 0 -2px #efdce2;border-radius:24px}header button,#num{margin:0;display:grid;place-items:center;padding:0;min-width:38px;width:38px}#num{width:auto;padding:0 8px}#lang{width:clamp(118px,37vw,166px);appearance:none;text-align:center;text-align-last:center;padding:0 16px;font-size:13px}header label{position:relative}header label:after{content:"";position:absolute;right:10px;top:14px;width:6px;height:6px;border:solid #965774;border-width:0 1.7px 1.7px 0;transform:rotate(45deg);pointer-events:none}header svg{width:20px;height:20px;display:block}#sound[aria-pressed=false]{color:#b94872;background:#fff0f4}header button:active{transform:translateY(2px)}@media(max-width:370px){header{padding:0 4px}#lang{font-size:11px}header>div{gap:3px}header button,#num{min-width:34px;width:34px}}@media(max-height:470px){#line{left:50%;top:47px!important;max-width:92vw;padding:4px 10px}header button,#num,#lang{height:34px}}</style><div id=name></div><canvas id=c></canvas><header><div><span id=num></span><button id=reset></button></div><label><select translate="no" id=lang aria-label="Language"></select></label><div><button id=sound></button><button id=full aria-label="Fullscreen"></button></div></header><span id=line></span><footer><span id=hint></span></footer>
+<script>
+const $=id=>document.getElementById(id),canvas=$('c'),ctx=canvas.getContext('2d'),C=ctx;
+let feltPattern = null;
+        function createFeltTexture() {
+            const tile = document.createElement('canvas');
+            tile.width = tile.height = 192;
+            const t = tile.getContext('2d');
+            let seed = 937221;
+            const rnd = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+            for(let i=0;i<16000;i++){
+                const x=rnd()*192,y=rnd()*192;
+                t.fillStyle=rnd()<.53?'rgba(255,250,245,.050)':'rgba(55,29,40,.045)';
+                t.fillRect(x,y,.45+rnd()*.8,.45+rnd()*.8);
+            }
+            t.lineCap='round';
+            for(let i=0;i<3800;i++){
+                const x=rnd()*192,y=rnd()*192,a=rnd()*Math.PI*2,l=.8+rnd()*3.0;
+                t.strokeStyle=rnd()<.55?'rgba(255,248,241,.095)':'rgba(54,28,40,.065)';
+                t.lineWidth=.35+rnd()*.48;
+                t.beginPath(); t.moveTo(x,y);t.quadraticCurveTo(x+Math.cos(a)*l*.55+.55,y+Math.sin(a)*l*.55,x+Math.cos(a)*l,y+Math.sin(a)*l);t.stroke();
+            }
+            feltPattern=ctx.createPattern(tile,'repeat');
+        }
+        // Apply micro-fibers to the current path only, never over the eyes or controls.
+        function feltFill(alpha=.48, rim=true) {
+            const base=ctx.fillStyle;
+            ctx.save();
+            if(rim){ctx.shadowColor='rgba(81,37,58,.22)';ctx.shadowBlur=5;ctx.shadowOffsetY=2.2;}
+            ctx.fill();ctx.restore();
+            if(!feltPattern) return;
+            ctx.save();
+            ctx.clip();
+            ctx.globalAlpha*=alpha;
+            ctx.fillStyle=feltPattern;
+            ctx.fill();
+            if(rim){
+                ctx.globalAlpha*=.55;
+                ctx.strokeStyle='rgba(255,226,235,.22)';
+                ctx.lineWidth=1.6;
+                ctx.stroke();
+            }
+            ctx.restore();
+            ctx.fillStyle=base;
+        }
+        function matteGradient(x,y,rx,light,mid,dark){
+            const g=ctx.createRadialGradient(x-rx*.29,y-rx*.35,rx*.04,x,y,rx);
+            g.addColorStop(0,light);g.addColorStop(.52,mid);g.addColorStop(1,dark);return g;
+        }
+
+        // Volume is painted in the local coordinates of each fabric part, so
+        // highlights travel with the limbs instead of looking like flat stickers.
+        const fabricTones = {
+            cream:['#fffaf0','#fff0e4','#efd3ca','#c99da3'],
+            rose:['#ffd9de','#ffadb9','#f47e99','#ba4f70'],
+            charcoal:['#817078','#55434e','#372b35','#1e1720'],
+            sky:['#e8f6fc','#bedfec','#90bfd8','#668fae'],
+            gold:['#fff6b3','#ffe184','#eab344','#be8439']
+        };
+        function plushPart(x,y,rx,ry,angle,tones,texture=.43){
+            ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(rx,ry);
+            const g=ctx.createRadialGradient(-.37,-.42,.025,0.05,.13,1.12);
+            g.addColorStop(0,tones[0]);g.addColorStop(.36,tones[1]);g.addColorStop(.72,tones[2]);g.addColorStop(1,tones[3]);
+            ctx.fillStyle=g;ctx.shadowColor='rgba(67,31,48,.26)';ctx.shadowBlur=4;ctx.shadowOffsetY=2.4;
+            ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,Math.PI*2);ctx.fill();ctx.shadowColor='transparent';
+            ctx.clip();ctx.scale(1/rx,1/ry);
+            if(feltPattern){ctx.globalAlpha=texture;ctx.fillStyle=feltPattern;ctx.fillRect(-rx-1,-ry-1,rx*2+2,ry*2+2);}
+            ctx.restore();
+        }
+        function insetShade(x,y,rx,ry,alpha=.24){
+            ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+            const g=ctx.createRadialGradient(0,0,.12,0,0,1);
+            g.addColorStop(0,'rgba(84,36,53,'+alpha+')');g.addColorStop(1,'rgba(84,36,53,0)');
+            ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();ctx.restore();
+        }
+        /**
+         * =================================================================
+         * 4. 遊戲核心狀態與畫布初始化
+         * =================================================================
+         */
+        
+const P=plushPart,W=fabricTones.cream,R=fabricTones.rose,B=fabricTones.sky,K=['#655461','#392431','#251621','#130d16'],I='#3b2030',TAU=Math.PI*2;
+function path(d,col,w=0){let p=new Path2D(d);if(w){C.strokeStyle=col;C.lineWidth=w;C.stroke(p)}else{C.fillStyle=col;C.fill(p)}}
+function soft(d,x,y,r,pal,depth=3){
+ let g=C.createRadialGradient(x-r*.6,y-r*.26,1,x,y,r),p=new Path2D(d);
+ pal.forEach((v,i)=>g.addColorStop([0,.34,.77,1][i],v));C.save();C.shadowBlur=depth*2;C.shadowOffsetY=depth;C.shadowColor='#57142a55';C.fillStyle=g;C.fill(p);C.shadowColor='transparent';C.globalAlpha=.58;C.fillStyle=feltPattern;C.fill(p);C.restore()
+}
+function oval(x,y,a,b,col,rot=0){C.beginPath();C.ellipse(x,y,a,b,rot,0,TAU);C.fillStyle=col;C.fill()}
+function at(x,y,r=0){C.save();C.translate(x,y);C.rotate(r)}
+function end(){C.restore()}
+let scale,ox,oy,round=0,mode='ready',hand=null,dist=0,t=0,since=0,mute=false,audio;
+const home=[158,267],knee=[337,271];let tape=home.slice();
+function camera(){
+ let w=innerWidth,h=innerHeight,close=mode==='aim'||mode==='press'||mode==='peel',face=mode==='shock',short=h<470;
+ let usable=h-(short?78:158);
+ scale=Math.min(w/(close?256:face?183:530),usable/(close?105:face?166:350),close?7:face?5:2.5);
+ ox=w/2-(close?366:face?375:257)*scale;oy=h*.51-(close?265:face?149:170)*scale;
+ $('line').style.top=Math.max(62,h*.51-scale*(close?57:face?88:170)-46)+'px';
+}
+function resize(){let w=innerWidth,h=innerHeight,d=Math.min(2,devicePixelRatio||1);canvas.width=w*d;canvas.height=h*d;canvas.style.width=w+'px';canvas.style.height=h+'px';C.setTransform(d,0,0,d,0,0);scale=Math.min(w/505,(h-(h<470?64:134))/350,2.5);ox=w/2-250*scale;oy=h*.51-170*scale;$('line').style.top=Math.max(55,oy-43)+'px';C.lineCap=C.lineJoin='round'}
+const L={"en": ["en", "English", "My Melody Puts a Bandage on Kuromi", "Reset", "Sound", "Full screen unavailable", "I brought a bandage!", "Sorry! One more time.", "One more time!", "There…", "Oops, it’s crooked.", "Oops, crooked again!", "Oh dear!", "Aaaaah!", "Waaah!", "Pick up the pink bandage", "Center the pad on the scrape and release", "Pressing gently…", "Drag the left end to the right to peel", "Rip!", "Wait a second…"], "zh-Hant": ["zh-Hant", "繁體中文", "美樂蒂幫酷洛米貼OK繃", "重來", "音效", "此瀏覽器不支援全螢幕", "美樂蒂有帶 OK 繃喔", "對不起，再一次喔", "再一次喔", "這樣子……", "啊，貼歪了", "啊，又貼歪了", "啊呀", "啊啊啊啊！", "嗚哇——！", "拿起粉紅色 OK 繃", "把紗布中心對準擦傷處，放開貼上", "輕輕按好……", "抓住左端往右撕，撕到底", "啪！", "等一下啦……"], "zh-Hans": ["zh-Hans", "简体中文", "美乐蒂帮酷洛米贴创可贴", "重来", "音效", "浏览器不支持全屏", "美乐蒂带了创可贴哦", "对不起，再来一次哦", "再来一次哦", "这样……", "啊，贴歪了", "啊，又贴歪了", "哎呀", "啊啊啊！", "呜哇！", "拿起粉色创可贴", "把纱布中心对准擦伤处，松手贴上", "轻轻按好……", "抓住左端往右撕到底", "啪！", "等一下啦……"], "es": ["es", "Español", "My Melody le pone una tirita a Kuromi", "Reiniciar", "Sonido", "Pantalla completa no disponible", "¡Traje una tirita!", "Perdón, otra vez.", "¡Otra vez!", "Así…", "Ay, quedó torcida.", "¡Otra vez torcida!", "¡Uy!", "¡Aaaah!", "¡Buaaa!", "Toma la tirita rosa", "Centra la gasa en el raspón y suelta", "Presionando suavemente…", "Tira del extremo izquierdo hacia la derecha", "¡Ras!", "Espera…"], "fr": ["fr", "Français", "My Melody met un pansement à Kuromi", "Rejouer", "Son", "Plein écran indisponible", "J’ai un pansement !", "Pardon, on recommence.", "Encore une fois !", "Voilà…", "Oh, il est de travers.", "Encore de travers !", "Oups !", "Aaaah !", "Ouin !", "Prends le pansement rose", "Centre la compresse sur la plaie et lâche", "On appuie doucement…", "Tire le bord gauche vers la droite", "Crac !", "Attends…"], "de": ["de", "Deutsch", "My Melody klebt Kuromi ein Pflaster auf", "Neustart", "Ton", "Vollbild nicht verfügbar", "Ich habe ein Pflaster dabei!", "Sorry, noch mal.", "Noch mal!", "So…", "Oh, das sitzt schief.", "Schon wieder schief!", "Hoppla!", "Aaaah!", "Wäääh!", "Nimm das rosa Pflaster", "Lege das Polster auf die Wunde und lass los", "Sanft andrücken…", "Zieh das linke Ende nach rechts ab", "Ratsch!", "Warte mal…"], "it": ["it", "Italiano", "My Melody mette un cerotto a Kuromi", "Ricomincia", "Audio", "Schermo intero non disponibile", "Ho un cerotto!", "Scusa, riproviamo.", "Ancora una volta!", "Ecco…", "Oh, è storto.", "Di nuovo storto!", "Ops!", "Aaaah!", "Uaaa!", "Prendi il cerotto rosa", "Centra la garza sul graffio e lascia andare", "Premo piano…", "Tira il bordo sinistro verso destra", "Strap!", "Aspetta…"], "ru": ["ru", "Русский", "Май Мелоди клеит Куроми пластырь", "Заново", "Звук", "Полный экран недоступен", "Я принесла пластырь!", "Прости, давай ещё раз.", "Ещё раз!", "Вот так…", "Ой, криво.", "Опять криво!", "Ой!", "А-а-а!", "У-у-у!", "Возьми розовый пластырь", "Совмести подушечку со ссадиной и отпусти", "Слегка прижмём…", "Тяни левый край вправо до конца", "Хрясь!", "Подожди…"], "ja": ["ja", "日本語", "マイメロディがクロミにばんそうこうを貼るよ", "やり直す", "効果音", "全画面表示は使えません", "マイメロ、ばんそうこう持ってるよ", "ごめんね、もう一回ね", "もう一回ね", "こうして……", "あ、曲がっちゃった", "あ、また曲がっちゃった", "あらら", "ぎゃあああ！", "うわーん！", "ピンクのばんそうこうを取ってね", "ガーゼをすり傷に合わせて離してね", "そっと押さえて……", "左端をつかんで右にはがしてね", "ベリッ！", "ちょっと待ってよ……"], "ko": ["ko", "한국어", "마이멜로디가 쿠로미에게 반창고를 붙여요", "다시 시작", "효과음", "전체 화면을 지원하지 않아요", "반창고 가져왔어!", "미안해, 한 번만 더.", "한 번 더!", "이렇게…", "앗, 삐뚤어졌네.", "또 삐뚤어졌네!", "어머!", "으아악!", "으앙!", "분홍색 반창고를 집으세요", "거즈를 상처에 맞추고 놓으세요", "살짝 누르는 중…", "왼쪽 끝을 잡고 오른쪽으로 떼세요", "쫘악!", "잠깐만…"], "vi": ["vi", "Tiếng Việt", "My Melody dán băng cá nhân cho Kuromi", "Chơi lại", "Âm thanh", "Không hỗ trợ toàn màn hình", "Tớ mang băng cá nhân này!", "Xin lỗi, lại nhé.", "Lại lần nữa nhé!", "Thế này…", "Ơ, dán lệch rồi.", "Lại lệch rồi!", "Ôi!", "Á á á!", "Hu hu!", "Cầm miếng băng màu hồng", "Đặt gạc lên vết trầy rồi thả tay", "Ấn nhẹ…", "Kéo mép trái sang phải để bóc hết", "Roẹt!", "Khoan đã…"], "th": ["th", "ไทย", "มายเมโลดี้ติดพลาสเตอร์ให้คุโรมิ", "เริ่มใหม่", "เสียง", "ไม่รองรับโหมดเต็มจอ", "เอาพลาสเตอร์มาด้วยนะ", "ขอโทษนะ อีกทีนะ", "อีกทีนะ", "แบบนี้…", "อ๊ะ ติดเบี้ยวแล้ว", "เบี้ยวอีกแล้ว!", "อุ๊ย!", "กรี๊ดดด!", "แงงง!", "หยิบพลาสเตอร์สีชมพู", "วางผ้าก๊อซให้ตรงรอยถลอกแล้วปล่อย", "กดเบา ๆ…", "จับขอบซ้ายแล้วดึงไปทางขวาจนหลุด", "แควก!", "เดี๋ยวก่อน…"], "id": ["id", "Bahasa Indonesia", "My Melody Memasang Plester untuk Kuromi", "Ulangi", "Suara", "Layar penuh tidak tersedia", "Aku bawa plester!", "Maaf, sekali lagi ya.", "Sekali lagi ya!", "Begini…", "Aduh, miring.", "Miring lagi!", "Ups!", "Aaaah!", "Huaaa!", "Ambil plester merah muda", "Paskan kasa di atas luka lalu lepaskan", "Tekan perlahan…", "Tarik ujung kiri ke kanan sampai lepas", "Sret!", "Tunggu…"]};
+function detect(list){for(let tag of list){let a=tag.toLowerCase().split(/[-_]/),k=a[0];if(k==='zh')return a.some(x=>['hant','tw','hk','mo'].includes(x))?'zh-Hant':'zh-Hans';if(k==='in')return 'id';if(Object.hasOwn(L,k))return k}return 'en'}
+let language=detect(navigator.languages?.length?navigator.languages:[navigator.language||'en']);
+try{let old=localStorage.getItem('felt-language');if(Object.hasOwn(L,old))language=old}catch{}
+$('lang').innerHTML="en es fr de it ru ja zh-Hant zh-Hans ko vi th id".split(" ").map(k=>L[k]).map(r=>'<option value="'+r[0]+'">'+r[1]+'</option>').join('');
+$('lang').value=language;
+$('lang').onchange=()=>{language=$('lang').value;try{localStorage.setItem('felt-language',language)}catch{}labels()};
+function icon(d){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'}
+function fullIcon(){$('full').innerHTML=icon(document.fullscreenElement?'M8 3v5H3 M16 3v5h5 M8 21v-5H3 M16 21v-5h5':'M9 4H6Q4 4 4 6V9 M15 4h3q2 0 2 2v3 M4 15v3q0 2 2 2h3 M20 15v3q0 2-2 2h-3')}
+function labels(){
+ let l=L[language];document.documentElement.lang=language;document.title=l[2];$('name').textContent=l[2];$('name').hidden=mode!=='ready';$('num').textContent='#'+(round+1);$('reset').title=l[3];$('reset').ariaLabel=l[3];$('reset').innerHTML=icon('M4 5v5h5 M4 10a8 8 0 1 1 1 6');fullIcon();$('sound').ariaLabel=l[4];$('sound').ariaPressed=String(!mute);$('sound').innerHTML=icon('M3 9h4l5-4v14l-5-4H3Z '+(mute?'M16 10l5 5m0-5-5 5':'M16 9q3 3 0 6 M19 6q6 6 0 12'));$('sound').title=l[4];
+ $('line').textContent=l[({ready:6+Math.min(round%4,2),aim:9,press:9,peel:10+Math.min(round%4,2),shock:13,cry:14})[mode]];
+ $('hint').textContent=l[15+['ready','aim','press','peel','shock','cry'].indexOf(mode)]
+}
+function set(m){mode=m;since=performance.now();labels()}
+function drawK(){
+ let shock=mode==='shock',cry=!shock, strain=dist/65;
+ at(382,161-(shock?14+Math.sin(Math.floor((performance.now()-since)/83)*2)*7:cry?Math.sin(Math.floor(performance.now()/83))*3:0));
+ path('M30 124 Q76 137 88 88',K[2],8);path('M72 91 L97 70 96 101Z',K[2]);
+ P(4,100,53,59,-.13,W);P(32,140,27,20,.1,W);
+ path('M-39 46 Q-45 65 -65 78 L-28 68 -17 82 5 66 35 75 40 60 67 70 38 44Z',K[2]);
+ for(let [x,y] of [[-65,78],[-17,82],[35,75],[67,70]])P(x,y,7,7,0,R);
+ P(53,97,16,28,shock?-.8:.42,W);P(-49,93,17,26,.6,W);
+ at(0,0,shock?.16:cry?.065:-.12);
+ for(let i of [-1,1]){at(0,0);C.scale(i,1);if(cry&&!shock)C.rotate(.21);
+ soft('M35 -48 L39 -82 Q40 -86 46 -88 L107 -119 Q111 -121 110 -114 L99 -34 Q98 -30 87 -27 L60 -22Z',76,-72,55,K);P(109,-119,10,10,0,K);end()}
+ soft('M-94 4 C-99 -49 -58 -77 0 -77 C55 -77 94 -45 94 11 C95 60 59 66 0 65 C-69 65 -91 56 -94 4Z',0,-4,99,K);
+ at(-8,-48,-.06);soft('M-27 1 C-27 -18 27 -21 27 0 Q26 11 10 12 L10 16 5 16 5 12 2 12 2 16 -3 16 -3 12 -6 12 -6 16 -11 16 -11 12 Q-27 11 -27 1Z',0,0,30,R,1);for(let i of [-1,1])oval(i*15,1,4.5,5,I);end();
+ at(-8,0);
+ soft('M-70 19 Q-70 -9 -47 -22 C-34 -30 -12 -14 0 -15 C14 -15 34 -29 46 -22 Q71 -9 69 23 C66 53 35 56 0 56 C-48 56 -70 49 -70 19Z',0,12,73,W,1);
+ if(shock){for(let i of [-1,1]){oval(i*39,0,26,29,I);oval(i*39,0,23,26,'#fffdf6')}path('M-49 25 L-32 30 -23 26 42 29 31 77 -29 83 -24 52Z','#69142f');oval(1,68,25,10,'#ec7790')}
+ else if(cry||strain>.25){for(let i of [-1,1]){at(0,0);C.scale(i,1);path('M51 -6 L26 7 51 13',I,4);if(!strain)soft('M43 12 Q91 -7 111 70 Q87 36 43 19Z',77,29,44,B,1);end()}oval(0,36,34,18,'#78233c');oval(0,46,22,7,'#ea7c90')}
+ else{for(let i of [-1,1]){at(0,0);C.scale(i,1);path('M30 4 Q39 2 50 -6 C54 15 48 24 38 22 Q27 20 30 4Z',I);path('M40 1 Q51 -3 54 -10 M45 2 Q53 0 56 -5',I,1.6);end()}
+ let grin='M-17 29 Q0 38 16 27 C25 41 4 55 -17 29Z';path(grin,'#fff7ee');path(grin,I,1.8);path('M-8 33 L-5 38 M3 33 L6 43 M12 30 L16 36','#975a68',.9)}
+ P(0,21,6,5,0,R);end();end();end();
+ P(323,299,27,20,-.35,W);P(...knee,32,33,.12,W);oval(337,271,13,8,'#ef8b8b99');path('M330 273 l4 -6 M336 274 l4 -6 M342 273 l3 -5','#cc6265',1.3);
+}
+function drawM(){
+ at(119+lean,153+lean*.36,-.09+lean*.003);P(-18,136,21,25,.26,W);P(24,137,21,23,-.2,W);P(3,102,46,52,0,W);P(-36,87,17,29,.36,W);
+ soft('M-39 47 Q-15 80 50 76 L36 48Z',0,57,48,R);
+ soft('M-50 -42 C-53 -70 -94 -131 -57 -148 C-21 -165 -10 -105 1 -65Z',-44,-101,57,R);
+ soft('M-93 14 C-92 -37 -56 -68 0 -68 Q10 -110 46 -110 Q74 -109 72 -37 C119 30 85 65 28 65 L-43 65 Q-94 65 -93 14Z',0,0,100,R);
+ soft('M3 -75 C3 -108 52 -130 69 -97 C76 -83 56 -54 24 -56 Q4 -57 3 -75Z',35,-83,41,R,5);
+ at(-57,-55,-.48);for(let i of [-1,1]){at(0,0);C.scale(i,1);soft('M0 0 C14 -28 39 -26 34 -5 Q42 21 23 20 Q11 19 0 0Z',20,0,24,B);end()}P(0,0,10,11,0,B);end();
+ at(10,0);soft('M-66 29 C-65 -26 65 -29 66 28 Q67 62 4 61 Q-68 63 -66 29Z',0,22,71,W,1);
+ for(let i of [-1,1]){oval(i*41,19,9.5,14,I,-.08)}
+ P(0,29,8,6,0,fabricTones.gold);path('M-10 40 Q0 49 10 40',I,2.3);end();end();
+}
+function render(){
+ let now=performance.now(),age=now-since,pace=[1,.8,.63,.5][round%4];if(mode==='press'&&age>790)set('peel');if(mode==='shock'&&age>490+260*pace)set('cry');if(mode==='cry'&&age>600+520*pace){round++;tape=home.slice();set('ready')}
+ camera();let g=C.createLinearGradient(0,0,0,innerHeight);g.addColorStop(0,'#edafc9');g.addColorStop(.58,'#ffdce3');g.addColorStop(1,'#eaa6bd');C.fillStyle=g;C.fillRect(0,0,innerWidth,innerHeight);at(ox,oy);C.scale(scale,scale);
+ oval(250,900,1300,620,'#fbd5df');oval(250,900,1300,620,feltPattern);
+ for(let i=0;i<12;i++){let x=[17,47,78,222,247,283,401,469,482,30,453,206][i],y=303+i%4*19;path('M'+x+' '+y+' q-4 -14 0 -25','#668052',2);oval(x+5,y-8,7,3,'#82a36c',-.45);for(let j=0;j<5;j++)oval(x+7*Math.cos(j*TAU/5),y-25+7*Math.sin(j*TAU/5),5,5,['#fff8ed','#f997ac','#ffb99c'][i%3]);oval(x,y-25,4,4,'#f9cc64')}
+ let close=mode==='aim'||mode==='press'||mode==='peel',ripped=mode==='cry',x=ripped?213:tape[0],y=ripped?210:tape[1];
+ if(mode==='shock'){
+ C.fillStyle='#92cde6';C.fillRect(-1500,-1500,4000,4000);
+ for(let j=0;j<32;j++){at(375,150,j*TAU/32);path('M0 62 L-19 400 19 400Z','#fff7f66b');end()}
+ drawK();end();return}
+ if(close){
+ P(432,228,100,128,-.4,W);P(336,327,43,69,.4,W);P(337,279,51,53,.1,W);
+ oval(337,271,15,9,'#ef858598');path('M329 274 l5 -7 M336 274 l5 -7 M343 273 l3 -5','#c2666a',1.4);
+ if(mode==='aim'){C.strokeStyle='#ae496d';C.lineWidth=1;C.setLineDash([3,3]);C.beginPath();C.roundRect(295,256,84,30,10);C.stroke();C.setLineDash([])}
+ }else{
+ insetShade(126,311,87,16);insetShade(378,311,94,18);drawK();lean=hand!==null?Math.min(64,Math.max(0,(tape[0]-158)*.36)):0;drawM();
+ let ax=154+lean*.76,ay=232+lean*.45,bx=x-37,by=y-6,a=Math.atan2(by-ay,bx-ax);P((ax+bx)/2,(ay+by)/2,Math.min(69,Math.hypot(by-ay,bx-ax)/2+14),16,a,W);
+ }
+ if(mode==="aim")C.globalAlpha=.72;
+ at(x,y,ripped?-.94:mode==='ready'?-.14:.08);
+ C.save();C.beginPath();C.rect(-42+dist,-16,84-dist,32);C.clip();C.beginPath();C.roundRect(-42+dist,-15,84-dist,30,10);C.fillStyle='#ffadc3';feltFill();C.fillStyle='#fff2e8';C.beginPath();C.roundRect(Math.max(-16,-42+dist),-11,Math.max(0,16-Math.max(-16,-42+dist)),22,5);C.fill();
+ for(let i of [-30,30])if(i>-42+dist){for(let j=0;j<5;j++)oval(i+5*Math.cos(j*TAU/5),5*Math.sin(j*TAU/5),3.5,3.5,'white');oval(i,0,3,3,'#ffcd53')}
+ C.restore();if(dist){at(-42+dist,0,2.92);C.fillStyle='#fff1dc';C.beginPath();C.roundRect(-dist,-14,dist,28,6);feltFill();end()}end();
+ if(close){
+ C.globalAlpha=1;
+ let tip=x-40+dist*1.96,ty=y-3-dist*.14;
+ if(mode==='peel'&&hand===null){C.beginPath();C.arc(tip,ty,14,0,TAU);C.strokeStyle='#fff';C.lineWidth=1.6;C.stroke();if(dist>0)ty-=36;else tip-=36}
+ at(tip,ty,dist>0?1.24:.19);P(-68,0,80,18,0,W);end();
+ if(mode==='press'&&age<610)P(x+84,y-30,65,21,-.39,W);
+ }
+ end()
+}
+function point(e){return [(e.clientX-ox)/scale,(e.clientY-oy)/scale]}
+let origin,lean=0;
+let base;
+canvas.onpointerdown=e=>{
+ if(hand!==null||!['ready','aim','peel'].includes(mode))return;
+ let [x,y]=point(e),peeling=mode==='peel',tx=tape[0]+(peeling?-40+dist*1.96:0),ty=tape[1]-(peeling?3+dist*.14:0);
+ if(Math.abs(x-tx)>(peeling?22:54)||Math.abs(y-ty)>Math.max(21,25/scale))return;
+ hand=e.pointerId;canvas.setPointerCapture(hand);
+ if(mode==='ready'){set('aim');camera();tape=[293,286]}
+ origin=point(e);base=[...tape,dist];
+ if(!audio&&window.AudioContext)audio=new AudioContext();audio?.resume();render()
+};
+canvas.onpointermove=e=>{
+ if(hand!==e.pointerId)return;
+ let [x,y]=point(e),dx=x-origin[0],dy=y-origin[1];
+ if(mode==='aim')tape=[Math.max(285,Math.min(431,base[0]+dx)),Math.max(233,Math.min(300,base[1]+dy))];
+ else if(mode==='peel'){dist=Math.max(base[2],Math.min(84,base[2]+dx/1.96));if(dist>=84){hand=null;dist=0;noise(true);set('shock')}}
+ render()
+};
+function noise(rip){if(!audio||mute)return;let b=audio.createBuffer(1,Math.floor(audio.sampleRate*(rip?.19:.08)),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()-.5)*(1-i/d.length)*(rip?.36:.09);let src=audio.createBufferSource();src.buffer=b;src.connect(audio.destination);src.start()}
+canvas.onpointerup=e=>{if(hand!==e.pointerId)return;canvas.onpointermove(e);if(hand===null)return;hand=null;
+ if(mode==='aim'&&Math.abs(tape[0]-337)<=12&&Math.abs(tape[1]-271)<=9){noise(false);set('press')}render()};
+canvas.onpointercancel=e=>{if(hand===e.pointerId){hand=null;render()}};
+$('reset').onclick=()=>{round=0;hand=null;dist=0;tape=home.slice();set('ready');render()};$('sound').onclick=()=>{mute=!mute;labels()};$('full').onclick=async()=>{let el=document.documentElement;try{if(document.fullscreenElement||document.webkitFullscreenElement)await(document.exitFullscreen||document.webkitExitFullscreen).call(document);else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}catch{$('hint').textContent=L[language][5]}};document.onfullscreenchange=()=>{fullIcon();resize();render()};
+window.onresize=()=>{hand=null;resize();render()};createFeltTexture();resize();set('ready');render();setInterval(()=>{if(hand===null)render()},83);
+</script></html>
